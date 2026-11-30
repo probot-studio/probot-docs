@@ -54,8 +54,8 @@ paths and anchors as a public contract.
 - Page URLs follow the file names (`/kurulum/`, `/hatalar/`, ...). Renaming or deleting a page
   needs a redirect and an owner decision.
 - `docs/hatalar.md` defines the error code table (`PB-Exxx`) and one section per code, each
-  preceded by an explicit anchor: `<a id="pb-e101"></a>` ... `pb-e105`, `pb-e201`, `pb-e202`,
-  `pb-e301`, `pb-e302` ... `pb-e306`, `pb-e409`. A second anchor `deadline-miss` sits next to
+  preceded by an explicit anchor: `<a id="pb-e101"></a>` ... `pb-e106`, `pb-e111`, `pb-e201`,
+  `pb-e202`, `pb-e301`, `pb-e302` ... `pb-e306`, `pb-e309`, `pb-e409`. A second anchor `deadline-miss` sits next to
   `pb-e301`. These anchors are fixed by hand, not derived from heading text, so that editing a
   heading never breaks a link.
 - Never remove or rename an anchor. Adding a new code means adding its row, its section, and
