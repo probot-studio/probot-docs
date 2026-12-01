@@ -53,9 +53,10 @@ Bantlar:
 | PB-E102 | Derleme | `PROBOT_WIFI_AP_CHANNEL` eksik ya da 1-13 dışında |
 | PB-E103 | Derleme | SSID uzunluk kuralları (MAC ekiyle ≤25, eksiz ≤32) |
 | PB-E104 | Derleme | Batarya ADC konfigürasyonu geçersiz — pin ADC1 dışında (S3'te GPIO1-10 şart; ADC2 WiFi açıkken çalışmaz) ya da bölücü dirençleri (`_R_TOP_K`/`_R_BOT_K`) eksik |
-| PB-E105 | Derleme | Batarya kaynak çakışması/geçersiz seçim — hem `PROBOT_BATTERY_ADC_PIN` hem `PROBOT_BATTERY_INA` tanımlı; ya da `_INA` 219/226 değil; ya da `_TRIM` 0.5-2.0 dışında |
-| PB-E106 | Derleme | `redefinition of 'void robotInit()'` / `robotEnd()` — 0.3.x hook'ları 0.4.0'da kaldırıldı; kurulum kodu `teleopInit()`/`autonomousInit()`'e, güvenli durdurma `teleopStop()`/`autonomousStop()`'a |
-| PB-E201 | Bağlama | Zorunlu hook tanımsız — `undefined reference to teleopLoop()` vb. Dördü de (boş olsa bile) tanımlanmalı |
+| PB-E105 | Derleme | Batarya kaynak çakışması/geçersiz seçim: hem `PROBOT_BATTERY_ADC_PIN` hem `PROBOT_BATTERY_INA` tanımlı; ya da `_INA` 219/226 değil; ya da `_TRIM` 0.5-2.0 dışında; ya da INA I2C pinleri (varsayılan 1 / 2) yarım tanımlı, aynı ya da e-stop, RSL veya NeoPixel pini ile çakışıyor |
+| PB-E106 | Derleme | `redefinition of 'void robotInit()'` / `robotEnd()`: 0.3.x hook'ları 0.4.0'da kaldırıldı; kurulum kodu `teleopInit()`/`autonomousInit()`'e, güvenli durdurma `teleopStop()`/`autonomousStop()`'a. init artık START'ta değil INIT'te çalışır: hareket ve başlangıç zamanı `*Start()`'a |
+| PB-E111 | Derleme | Arduino-ESP32 core 3.1.0'dan eski: Boards Manager'dan "esp32" core'unu güncelle |
+| PB-E201 | Bağlama | Zorunlu hook tanımsız (`` undefined reference to `_Z10teleopLoopv' `` vb.). Dördü de tanımlanmalı; stop hook'u yalnız o mod motor sürmüyorsa boş olabilir |
 | PB-E202 | Bağlama | `setup()`/`loop()` sketch'te tanımlanmış — kütüphaneye aittir, hook'ları kullanın |
 | PB-E301 | Çalışma | Deadline miss / stall — bir `initLoop`/`loop` turu `PROBOT_LOOP_DEADLINE_MS`'i (ya da tek seferlik `init`/`start`/`stop` hook'u `PROBOT_HOOK_DEADLINE_MS`'i) aştı; girişler sıfır, halt-safe |
 | PB-E302 | Çalışma | Emergency stop kilitli — reboot gerekli |
@@ -63,7 +64,8 @@ Bantlar:
 | PB-E304 | Çalışma | DS bağlantısı koptu → joystick nötr, yeniden bağlanma bekleniyor (`FORCE_STOP=0`) |
 | PB-E305 | Çalışma | E-stop'ta `stop()` hook'u `PROBOT_ESTOP_END_MS` içinde dönmedi → çip reboot |
 | PB-E306 | Çalışma | Batarya sensörüne (INA219/INA226) I2C'de ulaşılamıyor — arayüz "Veri yok"a düşer, bağlantı/adres kontrol edin |
-| PB-E409 | HTTP | Komut geçersiz evrede (409) — `mode`/`init`/`start`/`stop` evre kuralları |
+| PB-E309 | Çalışma | Otonom rutin kataloğu reddedildi: bir `addRoutine` kaydı geçersiz, otonom Start reddedilir |
+| PB-E409 | HTTP | Komut geçersiz evrede (409): `mode`/`init`/`start`/`stop`/`selectAuto`/`reboot` ve kanal değiştirme evre kuralları |
 
 ---
 
@@ -202,7 +204,7 @@ Devre şeması, doğruluk ve `PROBOT_BATTERY_TRIM` ince ayarı için: [Yazılım
 [PB-E105] PROBOT_BATTERY_INA 219 ya da 226 olmali (desteklenen sensorler: INA219, INA226).
 ```
 
-Ayrıca INA I2C pinleri yarım tanımlıysa (`_SDA`/`_SCL` biri eksik ya da ikisi aynı pin), `PROBOT_BATTERY_TRIM` 0.5-2.0 dışındaysa, shunt pozitif değilse veya INA adresi geçerli 7-bit aralıkta (0x08-0x77) değilse aynı kod ilgili mesajla çıkar.
+Ayrıca INA I2C pinleri yarım tanımlıysa (`_SDA`/`_SCL` biri eksik ya da ikisi aynı pin), INA pinlerinden biri (verilmediyse varsayılan SDA 1 / SCL 2) `PROBOT_ESTOP_ENABLE_PIN`, `PROBOT_RSL_PIN` ya da `NEOPIXEL_PIN` (varsayılan 3, karttaki LED) ile aynıysa, `PROBOT_BATTERY_TRIM` 0.5-2.0 dışındaysa, shunt pozitif değilse veya INA adresi geçerli 7-bit aralıkta (0x08-0x77) değilse aynı kod ilgili mesajla çıkar.
 
 **Sebep:** Batarya kaynağı geçersiz seçildi. ADC bölücü ile INA sensörü aynı anda kullanılamaz — tek kaynak seç. INA yalnız INA219 veya INA226 olabilir; I2C pinleri ya birlikte verilir ya hiç; TRIM oran düzeltmesi değil ince ayar içindir, bu yüzden 0.5-2.0 ile sınırlıdır (oran yanlışsa bölücü dirençlerini düzelt).
 
@@ -226,7 +228,7 @@ Ayrıca INA I2C pinleri yarım tanımlıysa (`_SDA`/`_SCL` biri eksik ya da ikis
 ```
 error: redefinition of 'void robotInit()'
 note: 'void robotInit()' previously defined here
-void robotInit() = delete; // [PB-E106] removed in 0.4.0: move this code into teleopInit()/autonomousInit()
+void robotInit() = delete; // [PB-E106] removed in 0.4.0: setup -> BOTH teleopInit() and autonomousInit() (run at INIT, must not move); motion and start timestamps -> *Start()
 ```
 
 Not satırı `probot.h` içindeki bildirimi gösterir; PB-E106 kodu ve ne yapılacağı orada yazar. Aynı hata `robotEnd()` için de çıkar.
@@ -235,8 +237,11 @@ Not satırı `probot.h` içindeki bildirimi gösterir; PB-E106 kodu ve ne yapıl
 
 **Çözüm:** İki fonksiyonu sil ve içlerindeki kodu taşı:
 
-- `robotInit()` içindeki kurulum kodu (`pinMode`, başlangıç değerleri, kumanda eşlemesi) → `teleopInit()` ve `autonomousInit()`
-- `robotEnd()` içindeki güvenli durdurma kodu → `teleopStop()` ve `autonomousStop()`
+- `robotInit()` içindeki kurulum kodu (`pinMode`, başlangıç değerleri, kumanda eşlemesi) → HEM `teleopInit()` HEM `autonomousInit()`
+- `robotEnd()` içindeki güvenli durdurma kodu → HEM `teleopStop()` HEM `autonomousStop()` (ortak bir `stopMotors()`)
+
+!!! warning "init artık INIT'te çalışır"
+    0.3'te `autonomousInit()` ve `teleopInit()` START'ta çalışıyordu. 0.4.0'dan beri INIT'e basınca, robot daha hareket etmemesi gerekirken çalışırlar. Bu yüzden init'te yalnız hazırlık kalsın. Motoru çalıştıran komutları ve başlangıç zamanını (`millis()`) `autonomousStart()`/`teleopStart()`'a taşı. Taşımazsan robot INIT'te, ışıklar "duruyor" gösterirken hareket eder.
 
 ```cpp
 void stopMotors() { /* motor pinlerini sıfırla */ }
@@ -254,27 +259,50 @@ Stop hook'ları da eksikse PB-E106 düzeltildikten sonra bağlamada [PB-E201](#p
 
 ---
 
+<a id="pb-e111"></a>
+### PB-E111 - Arduino-ESP32 Core Çok Eski
+
+**Belirti:** Derleme ilk satırda durur:
+
+```
+#error "[PB-E111] Arduino-ESP32 core 3.1.0 or newer is required, found an older core. ..."
+```
+
+Altında başka derleme hataları da görünebilir (ör. `csa_count` bulunamadı); asıl sebep ilk satırdaki PB-E111'dir.
+
+**Sebep:** Kütüphane Arduino-ESP32 core 3.1.0 veya üstünü (ESP-IDF 5.3+) gerektirir. Daha eski bir core (3.0.x ya da 2.x) kurulu.
+
+**Çözüm:** Arduino IDE'de Tools > Board > Boards Manager'da "esp32" (Espressif) core'unu en son sürüme güncelle. PlatformIO'da resmi `platform = espressif32` uzun süre 2.x getirdi; Arduino-ESP32 3.1 veya üstünü getiren bir platform kullan (ör. pioarduino).
+
+---
+
 <a id="pb-e201"></a>
 ### PB-E201 — Zorunlu Hook Tanımsız (undefined reference)
 
 **Belirti:** Derleme geçer ama bağlama (link) aşamasında durur:
 
 ```
-undefined reference to `teleopLoop()'
+undefined reference to `_Z10teleopLoopv'
 ```
+
+Bağlayıcı adı karışık (mangled) yazar: `_Z10teleopLoopv` = `teleopLoop()`.
 
 Aynı hata eksik olan hook'a göre `autonomousLoop()`, `autonomousStop()` veya `teleopStop()` için de çıkabilir.
 
 **Sebep:** `autonomousLoop`, `autonomousStop`, `teleopLoop` ve `teleopStop` zorunludur; boş da olsalar tanımlanmazlarsa linker bağlayamaz. `init`/`start`/`initLoop` hook'ları opsiyoneldir (weak) ve eksik kalabilir, ama bu dördü kalamaz.
 
-**Çözüm:** Dört zorunlu hook'un dördünü de, gövdesi boş olsa bile tanımla:
+**Çözüm:** Dört zorunlu hook'un dördünü de tanımla. Stop hook'ları motorları durdurmalı; boş bir stop hook'u, o mod motor sürüyorsa motorları STOP, süre sonu, bağlantı kopması ve e-stop sonrası dönmeye bırakır:
 
 ```cpp
+void stopMotors() { /* motor pinlerini sıfırla */ }
+
 void autonomousLoop() {}
-void autonomousStop() {}
+void autonomousStop() { stopMotors(); }
 void teleopLoop() {}
-void teleopStop() {}
+void teleopStop() { stopMotors(); }
 ```
+
+Bir stop hook'u yalnız o mod hiçbir motoru sürmüyorsa boş kalabilir.
 
 Eski `robotInit()`/`robotEnd()` iskeletiyle yazılmış sketch'ler önce derlemede [PB-E106](#pb-e106) alır. O fonksiyonlar kaldırıldıktan sonra `autonomousStop`/`teleopStop` da eksikse bağlama bu hatayla durur. Geçiş için: [Yazılım - Yaşam Döngüsü](yazilim.md#yasam-dongusu).
 
@@ -453,21 +481,52 @@ Batarya göstergesi arayüzde "Veri yok"a döner.
 
 ---
 
+<a id="pb-e309"></a>
+### PB-E309 - Otonom Rutin Kataloğu Reddedildi
+
+**Belirti:** Seri portta açılışta:
+
+```
+[PB-E309] Autonomous routine catalog rejected (invalid_id 'Sol Otonom'): autonomous START is refused - docs/hatalar#pb-e309
+```
+
+Arayüzde otonom rutin listesinin altında katalog hatası görünür ve otonom Start reddedilir.
+
+**Sebep:** `autonomousConfigure()` içindeki bir `addRoutine` kaydı geçersiz. Bir kayıt bile hatalıysa kataloğun tamamı reddedilir; robot yanlış rutini koşmasın diye otonom başlatılmaz. Parantez içinde ilk hatanın türü ve id'si yazar:
+
+| Tür | Anlamı |
+|---|---|
+| `invalid_id` | id boş, 15 karakterden uzun ya da ASCII harf, rakam, `-`, `_` dışında karakter içeriyor (boşluk ve Türkçe harf olmaz) |
+| `invalid_label` | Görünen ad boş ya da 31 bayttan uzun |
+| `missing_callback` | `start` ya da `loop` fonksiyonu verilmemiş |
+| `duplicate_id` | Aynı id iki kez kaydedilmiş |
+| `multiple_defaults` | Birden fazla rutin varsayılan işaretlenmiş |
+| `too_many_routines` | 8 rutin sınırı aşılmış |
+
+**Çözüm:** Kaydı düzelt ve yeniden yükle. Boşluklu ya da Türkçe bir ad göstermek için uzun formu kullan: `addRoutine("sol", "Sol Otonom", solStart, solLoop)`. `addRoutine` yalnız `autonomousConfigure()` içinde çağrılır; başka yerde çağrılırsa `false` döner ve kataloğa dokunmaz.
+
+---
+
 <a id="pb-e409"></a>
 ### PB-E409 — Geçersiz Evrede Komut
 
-**Belirti:** Arayüzden verilen komut HTTP 409 ile reddedilir. Komuta göre dört mesajdan biri döner:
+**Belirti:** Arayüzden verilen komut HTTP 409 ile reddedilir. Komuta göre şu mesajlardan biri döner:
 
 ```
 [PB-E409] STOP before changing mode
 [PB-E409] INIT requires STOPPED
 [PB-E409] START requires INIT
 [PB-E409] STOP requires INIT or RUN
+[PB-E409] STOP before rebooting
+[PB-E409] STOP before changing the WiFi channel
+[PB-E409] STOP before selecting an autonomous routine
+[PB-E409] select an autonomous routine before START
+[PB-E409] autoId does not match the selected autonomous routine
 ```
 
-**Sebep:** Komut, robotun o anki evresinde geçerli değil. Evre kuralları: mod yalnız STOPPED/TRANSITION'da seçilir; `init` yalnız STOPPED/TRANSITION'da; `start` yalnız ilgili INIT fazında; `stop` INIT/RUN'da kabul edilir; Init ya da Start kabul edilip faz henüz değişmemişken verilen `stop` da kabul edilir.
+**Sebep:** Komut, robotun o anki evresinde geçerli değil. Evre kuralları: mod yalnız STOPPED/TRANSITION'da seçilir; `init` yalnız STOPPED/TRANSITION'da; `start` yalnız ilgili INIT fazında; `stop` INIT/RUN'da kabul edilir; Init ya da Start kabul edilip faz henüz değişmemişken verilen `stop` da kabul edilir. Yeniden başlatma (reboot) ve WiFi kanalı değiştirme yalnız robot dururken kabul edilir (reboot e-stop sonrasında da); çünkü reboot stop hook'larını çalıştırmaz, kanal değişimi de bağlı cihazları koparır. Otonom rutin kataloğu olan bir sketch'te rutin seçimi koşu sırasında değişmez ve otonom Start, seçili rutin olmadan ya da sayfanın gösterdiği rutin robottakiyle uyuşmadan reddedilir.
 
-**Çözüm:** Akış sırasına uy. Modu yalnız robot dururken seç; INIT/RUN'dayken önce Stop ver, sonra mod değiştir. Sıra: mod seç → init → start → stop.
+**Çözüm:** Akış sırasına uy. Modu yalnız robot dururken seç; INIT/RUN'dayken önce Stop ver, sonra mod değiştir. Sıra: mod seç → init → start → stop. Reboot ve kanal değiştirme için önce Stop ver. Otonom rutin uyuşmazlığında sayfayı yenile ve rutini yeniden seç.
 
 ---
 

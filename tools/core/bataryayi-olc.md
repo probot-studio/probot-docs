@@ -95,15 +95,15 @@ Fark yüzde birkaçtan büyükse çarpanı büyütme. `R_TOP_K` ve `R_BOT_K` de�
 
 INA219 ve INA226, gerilimi I2C üzerinden veren hazır modüllerdir. Bölücü lehimlemen gerekmez. Sensör akımı da ölçer.
 
-1. Sensör modülünün VCC ve GND'sini karta, SDA ve SCL'sini kartın I2C pinlerine bağla.
+1. Sensör modülünün VCC ve GND'sini karta, SDA'sını GPIO 1'e, SCL'sini GPIO 2'ye bağla (Pulse kartında I2C soketi J3).
 2. Bataryanın artı hattını modülün VIN+ ucuna, robotun güç hattını VIN- ucuna bağla.
 3. Makroların yerine `#define PROBOT_BATTERY_INA 226` yaz (INA219 için `219`).
 4. Modülündeki şönt direncini mΩ olarak `#define PROBOT_BATTERY_INA_SHUNT_MOHM 2` gibi yaz.
 5. Kodu yükle ve Driver Station'ı aç.
 
-Sonuç: **Battery** göstergesi gerilimi gösterir. `probot::io::battery::currentAmps()` bataryadan çekilen akımı amper olarak verir.
+Sonuç: **Battery** göstergesi gerilimi gösterir. `probot::io::battery::currentAmps()` bataryadan çekilen akımı amper olarak verir. Geçerli ölçüm yoksa (ilk örnekten önce ya da sensör cevap vermezken) `NaN` döner; `isnan()` ile kontrol et.
 
-Kartın varsayılan I2C pinleri dışında bir pin kullanıyorsan `PROBOT_BATTERY_INA_SDA` ve `PROBOT_BATTERY_INA_SCL` makrolarını birlikte yaz. Sensörün adresi 0x40 değilse `PROBOT_BATTERY_INA_ADDR` ile yaz. Şönt değeri yalnız akım hesabını etkiler; varsayılanı 100 mΩ'dur.
+Sensörü 1 / 2 dışında pinlere bağladıysan `PROBOT_BATTERY_INA_SDA` ve `PROBOT_BATTERY_INA_SCL` makrolarını birlikte yaz. Sensörün adresi 0x40 değilse `PROBOT_BATTERY_INA_ADDR` ile yaz. Şönt değeri yalnız akım hesabını etkiler; varsayılanı 100 mΩ'dur.
 
 Kütüphane sensörü kendi görevinden okur. Aynı `Wire` hattına robot kodundan ikinci bir I2C cihazı (IMU, ekran) bağlama. Kendi I2C cihazın varsa bölücüyü kullan ya da cihazını `Wire1`'e, ayrı pinlere taşı.
 
